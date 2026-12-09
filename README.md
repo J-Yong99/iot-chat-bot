@@ -1,257 +1,192 @@
-# Flutter IoT Chat Bot
+# IoT AI Agent (`iot-chat-bot`)
 
-> Flutter, Kafka, 그리고 Local LLM(Ollama)을 활용한 **Home Assistant 제어형 AI 챗봇 애플리케이션**
-
-*(이미지 파일명을 실제 경로로 수정해주세요)*
+> **Flutter, Apache Kafka, Home Assistant, Local LLM(Ollama), 그리고 MCP(Model Context Protocol)**를 결합한 **자연어·음성 기반 AIoT 제어 및 3D 디지털 트윈 연동 시스템** *(사내 TechDay 발표 프로젝트)*
 
 ## 목차
 
-* [개요](https://www.google.com/search?q=%23%EA%B0%9C%EC%9A%94)
-* [주요 기능](https://www.google.com/search?q=%23%EC%A3%BC%EC%9A%94-%EA%B8%B0%EB%8A%A5)
-* [시스템 아키텍처](https://www.google.com/search?q=%23%EC%8B%9C%EC%8A%A4%ED%85%9C-%EC%95%84%ED%82%A4%ED%85%8D%EC%B2%98)
-* [데이터 흐름](https://www.google.com/search?q=%23%EB%8D%B0%EC%9D%B4%ED%84%B0-%ED%9D%90%EB%A6%84)
-* [기술 스택](https://www.google.com/search?q=%23%EA%B8%B0%EC%88%A0-%EC%8A%A4%ED%83%9D)
-* [시작하기](https://www.google.com/search?q=%23%EC%8B%9C%EC%9E%91%ED%95%98%EA%B8%B0)
-* [프로젝트 구조](https://www.google.com/search?q=%23%ED%94%84%EB%A1%9C%EC%A0%9D%ED%8A%B8-%EA%B5%AC%EC%A1%B0)
-* [환경 설정](https://www.google.com/search?q=%23%ED%99%98%EA%B2%BD-%EC%84%A4%EC%A0%95)
-* [트러블슈팅](https://www.google.com/search?q=%23%ED%8A%B8%EB%9F%AC%EB%B8%94%EC%8A%88%ED%8C%85)
-* [라이선스](https://www.google.com/search?q=%23%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4)
+- [개요](#개요)
+- [주요 기능 및 시연 시나리오](#주요-기능-및-시연-시나리오)
+- [시스템 아키텍처](#시스템-아키텍처)
+- [데이터 흐름](#데이터-흐름)
+- [기술 스택](#기술-스택)
+- [프로젝트 구조](#프로젝트-구조)
+- [시작하기](#시작하기)
+- [Kafka 토픽 및 메시징 설계](#kafka-토픽-및-메시징-설계)
+- [트러블슈팅](#트러블슈팅)
 
 ---
 
 ## 개요
 
-**Flutter IoT Chat Bot**은 사용자의 자연어 명령을 통해 집안의 IoT 기기를 제어하는 모바일 인터페이스입니다.
+**IoT AI Agent**는 제조사별로 파편화된 스마트 기기(삼성·LG·필립스 등)를 **Home Assistant** 기반 로컬 네트워크로 통합하고, 사용자의 자연어·음성 명령을 **Local LLM(Ollama) + MCP(Model Context Protocol)**가 해석해 실제 기기와 **3D 디지털 트윈 공간**을 실시간 제어하는 AIoT 시스템입니다.
 
-**Kafka REST Proxy**를 통해 모바일 앱과 홈 서버 간의 비동기 메시징을 처리하며, **Mini PC**와 **GPU 서버**로 이원화된 하이브리드 아키텍처를 채택했습니다. AI 모델(Ollama)은 사용자의 의도를 파악하고 **MCP(Model Context Protocol)** 클라이언트를 통해 Home Assistant를 제어합니다.
+**Mini PC(온프레미스 IoT·메시징 허브)**와 **GPU 서버(AI 추론 서버)**를 물리적으로 분리하고 **Apache Kafka** 및 **Kafka REST Proxy**로 연결하여, 기기나 AI 모델이 확장되어도 결합도와 데이터 유실 없이 동작하는 하이브리드 아키텍처를 채택했습니다.
 
 ### 핵심 특징
 
-* **하이브리드 인프라**: 데이터 수집/제어(Mini PC)와 AI 연산(GPU Instance)의 물리적 분리
-* **비동기 처리**: Kafka를 활용한 대용량/비동기 메시지 파이프라인 구축
-* **로컬 LLM 활용**: Ollama를 통한 프라이빗하고 비용 효율적인 AI 추론
-* **스마트 홈 통합**: Home Assistant 및 TIG Stack을 통한 정교한 제어 및 모니터링
+- **하이브리드 인프라 분리:** 데이터 수집·로컬 제어(`Mini PC / Proxmox`)와 AI 추론(`GPU Instance`)의 물리적 분리
+- **비동기 이벤트 스트리밍:** `Apache Kafka` + `Kafka REST Proxy` 기반 Pub/Sub 메시징 및 Replication 무유실 구조
+- **MCP 기반 Agentic IoT 제어:** `Ollama` + `FastMCP` ReAct 루프를 통해 명시적 명령뿐 아니라 **암묵적 의도 추론** 및 **맥락 기반 선제 제안** 수행
+- **3D 디지털 트윈 실시간 연동:** Home Assistant 기기 상태 변화를 3D 플로어플랜 조명 모델에 실시간 동기화
+- **실시간 관측성(Observability):** `TIG Stack (Telegraf · InfluxDB · Grafana)` 기반 Kafka 및 시스템 메트릭 모니터링
 
 ---
 
-## 주요 기능
+## 주요 기능 및 시연 시나리오
 
-### 1. AI 기반 IoT 제어
+### 1. Agentic 자연어·음성 IoT 제어 (MCP Tool Use)
+- **일반 질의 응답:** Local LLM 기반 일반 지식 질의 처리
+- **명시적 기기 제어:** `"거실 불 켜줘"` → `find_entity_by_name`으로 대상 탐색 후 `turn_on_multiple`로 복수 기기 일괄 제어
+- **암묵적 의도 추론:** `"흠... 거실이 너무 어두운 거 같은데..."` → 사용자의 불편 의도를 추론해 거실 전체 전등 자동 점등 및 3D 모델 실시간 반영
+- **맥락 기반 선제 제안:** `"이제 자러 갈 건데"` → `"잠자리에 드시기 전에 전등을 끄시겠어요?"` 후속 제안 및 음성 응답 대기
 
-* 자연어 명령("거실 불 켜줘")을 AI가 이해하여 Home Assistant 기기 제어
-* MCP(Model Context Protocol) 기반의 Tool Use 구현
+### 2. 크로스플랫폼 실시간 채팅 & 음성 인식(STT)
+- Flutter 기반 Android/iOS 크로스플랫폼 인터페이스
+- 한국어 온디바이스 음성 인식(`speech_to_text`) → 텍스트 변환 → 자동 Kafka 발행 파이프라인
+- UUID(`message_id`) + `user_id` 콜백 매칭 기반 Consumer Group 폴링 및 타이핑 인디케이터 제공
 
-### 2. 실시간 대화 인터페이스
-
-* Kafka Consumer Polling을 통한 실시간 응답 수신
-* 타이핑 인디케이터 및 메시지 애니메이션 제공
-
-### 3. 음성 인식 (STT) 지원
-
-* 한국어 음성 인식 지원 (`speech_to_text`)
-* 음성 → 텍스트 변환 후 자동 전송 파이프라인
-
-### 4. 시스템 모니터링
-
-* TIG Stack(Telegraf, InfluxDB, Grafana)을 통한 Kafka 및 시스템 상태 모니터링
+### 3. 로컬 네트워크 저지연 제어 & 시계열 모니터링
+- 외부 클라우드를 거치지 않는 Home Assistant 로컬 네트워크 제어
+- TIG Stack(`Telegraf`, `InfluxDB`, `Grafana`)을 통한 브로커·인프라 메트릭 시각화
 
 ---
 
 ## 시스템 아키텍처
-![테크데이.png](./static/테크데이.png)
 
-시스템은 크게 **사용자 단말(Flutter)**, **홈 서버(Mini PC)**, **AI 연산 서버(GPU Instance)** 세 부분으로 구성됩니다.
+![시스템 아키텍처](./static/테크데이.png)
+
+시스템은 **사용자 단말(Flutter)**, **온프레미스 허브(Mini PC / Proxmox)**, **AI 연산 서버(GPU Instance)** 세 계층으로 구성됩니다.
 
 ```mermaid
-graph TD
-    User((User)) -->|Touch/Voice| App[Flutter App]
-    
-    subgraph "Mini PC (Home Server)"
-        App -->|HTTP/REST| KRP[Kafka Rest Proxy]
-        KRP -->|Publish| Kafka[Kafka Cluster]
-        Kafka -->|Subscribe| HA[Home Assistant]
-        TIG[TIG Stack] -.->|Monitor| Kafka
-    end
-    
-    subgraph "GPU Instance (AI Server)"
-        NGINX[Nginx Proxy Manager] -->|Reverse Proxy| FastAPI
-        FastAPI -->|Request| Ollama[Ollama (LLM)]
-        FastAPI -->|Request| Whisper[OpenAI Whisper]
-        Ollama -->|Tool Call| MCP[MCP Client]
-    end
-    
-    Kafka <-->|Message Sync| FastAPI
-    MCP -.->|Control| HA
+flowchart LR
+    User(("User<br/>(Text / Voice)")) --> App["Flutter App<br/>(STT + Kafka REST Proxy Client)"]
 
+    subgraph MiniPC["Mini PC (Proxmox KVM/LXC + Docker)"]
+        App <-->|"HTTP / REST"| KRP["Kafka REST Proxy"]
+        KRP <-->|"Pub / Sub"| Kafka["Apache Kafka Cluster"]
+        Kafka <-->|"State / Events"| HA["Home Assistant OS<br/>(3D Digital Twin 연동)"]
+        TIG["TIG Stack<br/>(Telegraf · InfluxDB · Grafana)"] -.->|"Monitor"| Kafka
+        NPM["Nginx Proxy Manager"] -.->|"Reverse Proxy / SSL"| HA
+    end
+
+    subgraph GPU["GPU Instance (AI Server)"]
+        FastAPI["FastAPI / Kafka Handler"] --> Ollama["Ollama (Local LLM)<br/>ReAct Agent Loop"]
+        FastAPI --> Whisper["OpenAI Whisper"]
+        Ollama --> MCP["MCP Client / FastMCP Server<br/>(HA Tools)"]
+    end
+
+    Kafka <-->|"chat-requests / chat-responses"| FastAPI
+    MCP -.->|"Local REST API Control"| HA
 ```
-
-### 인프라 구성
-
-1. **Flutter App**: 사용자 인터페이스 및 STT/Kafka Proxy 통신 담당
-2. **Mini PC (Docker Environment)**
-* **Kafka Ecosystem**: 메시지 브로커 및 REST Proxy
-* **Home Assistant**: IoT 기기 통합 관리
-* **TIG Stack**: 시스템 리소스 및 Kafka 성능 모니터링
-
-
-3. **GPU Instance**
-* **FastAPI**: AI 서비스 오케스트레이션
-* **Ollama**: Llama/Mistral 등 Local LLM 구동
-* **MCP Client**: AI의 의도를 HA 명령어로 변환
-
-
 
 ---
 
 ## 데이터 흐름
-![시스템흐름도.png](./static/시스템흐름도.png)
 
-데이터 처리는 **요청(Request)**과 **응답(Response)**의 두 가지 비동기 흐름으로 나뉩니다.
+![시스템 흐름도](./static/시스템흐름도.png)
 
 ### 1. 요청 흐름 (User → AI)
+1. **User Input:** 텍스트 입력 또는 음성 입력 → STT 변환
+2. **Flutter Client:** UUID `message_id` 발급 후 `Kafka REST Proxy`로 JSON 페이로드 전송
+3. **Apache Kafka:** `chat-requests` 토픽에 요청 메시지 적재
+4. **AI Worker (GPU):** 메시지를 Consume하여 `Ollama` LLM + `MCP` ReAct 루프 실행
 
-1. **User Input**: 텍스트 입력 또는 음성(Voice) → STT API 변환
-2. **Flutter**: 변환된 텍스트를 `Kafka Rest Proxy`로 전송
-3. **Kafka**: `chat-requests` 토픽에 메시지 적재
-4. **FastAPI**: 메시지를 Subscribe하여 **LLM(Ollama)**에 프롬프트 전달
-
-### 2. 응답 흐름 (AI → User)
-
-1. **AI Process**: LLM이 의도 파악 후 **MCP Client**를 통해 **Home Assistant(HA)** 제어
-2. **Result**: 제어 결과 및 AI 답변 생성
-3. **FastAPI**: `chat-responses` 토픽에 결과 메시지 Publish
-4. **Flutter**: Polling을 통해 `Kafka Rest Proxy`에서 응답 수신 후 UI 갱신
+### 2. 응답 흐름 (AI → User & 3D Twin)
+1. **MCP Tool Execution:** LLM이 의도 파악 후 `FastMCP` 도구(`find_entity_by_name`, `turn_on_multiple`, `turn_off_multiple`)로 **Home Assistant** 로컬 API 호출
+2. **3D 디지털 트윈 동기화:** Home Assistant 기기 상태 변경이 3D 플로어플랜 화면에 즉시 반영
+3. **Response Publish:** 실행 결과 및 자연어 답변을 `chat-responses` 토픽에 Publish
+4. **Flutter Polling:** `Kafka REST Proxy`에서 `message_id`와 `user_id`가 일치하는 응답을 수신해 UI 갱신
 
 ---
 
 ## 기술 스택
 
-### Frontend (Mobile)
+| 영역 | 기술 | 역할 |
+| :--- | :--- | :--- |
+| **Mobile (Client)** | `Flutter` `http` `speech_to_text` `uuid` | 크로스플랫폼 채팅 UI, 한국어 STT, Kafka REST Proxy 통신 |
+| **Messaging & Hub** | `Apache Kafka` `Kafka REST Proxy` `Home Assistant` | 비동기 이벤트 브로커, HTTP-Kafka 브릿지, 이기종 IoT 로컬 허브 |
+| **Infra & Monitoring** | `Proxmox` `Docker` `Nginx Proxy Manager` `TIG Stack` | 온프레미스 가상화, 컨테이너 운영, 리버스 프록시, 시계열 모니터링 |
+| **AI Server (GPU)** | `Python` `FastAPI` `Ollama` `LangChain` `FastMCP` `Whisper` | 로컬 LLM 추론, ReAct Tool Calling, MCP 서버/클라이언트 |
 
-| 구분 | 기술 | 설명 |
-| --- | --- | --- |
-| **Framework** | Flutter | Cross-platform UI 개발 |
-| **Network** | http | Kafka REST Proxy 통신 |
-| **Input** | speech_to_text | 온디바이스 음성 인식 |
+---
 
-### Backend (Infrastructure)
+## 프로젝트 구조
 
-| 구분 | 기술 | 설명 |
-| --- | --- | --- |
-| **Messaging** | Kafka, Zookeeper | 대용량 메시지 브로커 |
-| **Interface** | Kafka REST Proxy | HTTP-Kafka 브릿지 |
-| **IoT Platform** | Home Assistant | 스마트홈 기기 제어 허브 |
-| **Monitoring** | TIG Stack | Telegraf, InfluxDB, Grafana |
-| **Gateway** | Nginx Proxy Manager | 리버스 프록시 및 SSL 관리 |
-
-### AI Core (GPU Server)
-
-| 구분 | 기술 | 설명 |
-| --- | --- | --- |
-| **API Server** | FastAPI | Python 비동기 API 서버 |
-| **LLM** | Ollama | 로컬 거대 언어 모델 실행 |
-| **STT** | OpenAI Whisper | 고성능 서버사이드 음성 인식 |
-| **Protocol** | MCP Client | Model Context Protocol (AI 도구 사용) |
+```text
+iot-chat-bot/
+├── Flutter/                          # 모바일 클라이언트 앱
+│   └── lib/
+│       ├── core/
+│       │   ├── api/                  # Chat API 및 타임아웃 처리
+│       │   ├── services/             # KafkaRestService (Producer/Consumer Polling)
+│       │   └── utils/                # UTF-8 / Markdown 유틸리티
+│       ├── models/                   # 메시지 데이터 모델
+│       ├── screens/                  # ChatScreen 메인 화면
+│       └── widgets/                  # ChatBubble, TypingIndicator
+├── ai/                               # GPU AI Agent 서버
+│   ├── docker-compose.yml            # Ollama + API 컨테이너 구성
+│   └── app/
+│       ├── main.py                   # Kafka Consumer 루프 및 응답 오케스트레이션
+│       ├── mcp_server.py             # FastMCP 기반 Home Assistant 제어 도구 서버
+│       ├── ha_api.py                 # Home Assistant REST API 클라이언트
+│       └── modules/
+│           ├── kafka_handler.py      # Confluent Kafka Producer / Consumer 핸들러
+│           └── llm_engine.py         # ChatOllama + MCP Client ReAct 실행 엔진
+└── static/                           # TechDay 아키텍처 및 시스템 흐름도 이미지
+```
 
 ---
 
 ## 시작하기
 
 ### 사전 요구사항
+- Flutter SDK (`3.9.2+`)
+- Docker & Docker Compose
+- 실행 중인 Apache Kafka / Kafka REST Proxy / Home Assistant 환경
 
-1. **Flutter SDK** (3.9.2 이상)
-2. **Kafka REST Proxy 서버 접근 권한**
-3. **Android Studio** 또는 **Xcode**
-
-### 설치 및 실행
-
-1. **저장소 클론**
+### 1. AI 서버 실행 (GPU Instance)
 ```bash
-git clone <repository-url>
-cd iot-chat-bot/Flutter
-
+cd ai
+docker compose up -d --build
+# 필요 시 로컬 LLM 모델 다운로드
+docker compose exec ollama ollama pull llama3.2:3b
 ```
 
-
-2. **패키지 설치**
+### 2. Flutter 앱 실행
 ```bash
+cd Flutter
 flutter pub get
-
 ```
-
-
-3. **환경 설정**
-   `lib/core/services/kafka_rest_service.dart` 파일에서 서버 주소를 수정합니다.
+`Flutter/lib/core/services/kafka_rest_service.dart`에서 Kafka REST Proxy 엔드포인트를 본인 환경에 맞게 설정한 뒤 실행합니다.
 ```dart
-// Kafka REST Proxy가 실행 중인 Mini PC 주소
 static const String restProxyUrl = 'http://YOUR_MINI_PC_IP:8082';
-
 ```
-
-
-4. **앱 실행**
 ```bash
 flutter run
-
-```
-
-
-
----
-
-## 프로젝트 구조
-
-```
-lib/
-├── core/
-│   ├── api/                 # Chat API 및 타임아웃 처리
-│   ├── services/            # Kafka Rest Service (Consumer/Producer)
-│   └── utils/               # 유틸리티 (UTF-8, Markdown 등)
-├── models/                  # Message 모델 정의
-├── screens/                 # ChatScreen (메인 UI)
-├── widgets/                 # ChatBubble, BotAvatar, TypingIndicator
-└── main.dart                # 앱 진입점
-
 ```
 
 ---
 
-## 개발 가이드 (Kafka 연동)
+## Kafka 토픽 및 메시징 설계
 
-이 프로젝트는 Kafka REST Proxy의 **Consumer Group** 기능을 사용하여 메시지를 관리합니다.
+| Topic | Producer | Consumer | 역할 |
+| :--- | :--- | :--- | :--- |
+| `chat-requests` | Flutter (`Kafka REST Proxy`) | AI Server (`KafkaHandler`) | 사용자 자연어/음성 변환 요청 전달 |
+| `chat-responses` | AI Server (`KafkaHandler`) | Flutter (`Kafka REST Proxy`) | MCP 실행 결과 및 LLM 응답 반환 |
 
-* **Topic 구조**:
-* `chat-requests`: 사용자의 질문이 전송되는 토픽
-* `chat-responses`: AI의 답변이 전송되는 토픽
-
-
-* **Consumer 설정**:
-* 각 앱 인스턴스는 고유한 `group.id` (UUID 기반)를 생성하여, 자신의 메시지만 정확히 수신합니다.
-* `auto.offset.reset`: `earliest` 설정을 통해 유실 없이 메시지를 읽습니다.
-
-
+- 각 모바일 클라이언트는 고유 Consumer 인스턴스(`flutter-{userId}-{timestamp}`)를 생성하고, UUID 기반 `message_id`와 `user_id`를 대조하여 다중 사용자 환경에서도 본인 응답만 정확히 매칭합니다.
 
 ---
 
 ## 트러블슈팅
 
-**Q. 앱에서 메시지를 보냈는데 답장이 오지 않습니다.**
-
-1. **네트워크 확인**: Flutter 앱이 Mini PC의 Kafka Rest Proxy 포트(8082)에 접근 가능한지 확인하세요.
-2. **Consumer Group 확인**: 로그에서 `Creating consumer instance`가 성공했는지 확인하세요.
-3. **GPU 서버 상태**: FastAPI 및 Ollama 컨테이너가 정상 작동 중인지 확인이 필요합니다.
-
-**Q. 음성 인식이 작동하지 않습니다.**
-
-* 앱 권한 설정에서 **마이크 권한**이 허용되어 있는지 확인해주세요.
-* 에뮬레이터보다는 실제 기기에서의 테스트를 권장합니다.
+- **응답이 도착하지 않을 때:**
+  1. 모바일 단말에서 Mini PC의 Kafka REST Proxy 포트(`8082`) 접근 가능 여부 확인
+  2. 앱 로그의 `Consumer 생성` 및 `chat-responses` 토픽 구독 성공 여부 확인
+  3. GPU 서버의 `Ollama` 모델 로드 상태 및 `mcp_server.py` 연결 로그 확인
+- **음성 인식(STT) 미동작 시:**
+  - 에뮬레이터보다 실제 기기에서 테스트하며, OS 마이크 권한 허용 여부를 확인합니다.
 
 ---
 
-## 라이선스
-
-이 프로젝트는 [MIT License](https://www.google.com/search?q=LICENSE)를 따릅니다.
-
----
-
-**Built with Flutter & Kafka** | Architecture by TIG & Home Assistant
+> **참고:** 함께 구축한 Home Assistant 엣지 노드 메트릭(Raspberry Pi 32-bit 전력 Throttling) 수집 Spring Boot Consumer 서버는 [J-Yong99/hakafka](https://github.com/J-Yong99/hakafka)에서 확인할 수 있습니다.
